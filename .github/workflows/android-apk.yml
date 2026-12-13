@@ -1,0 +1,94 @@
+name: Android APK bauen
+
+# Startet manuell im Reiter "Actions" oder bei einem Versions-Tag (z. B. v1.0.0).
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-debug-apk:
+    name: Debug-APK erstellen
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    steps:
+      - name: Repository auschecken
+        uses: actions/checkout@v4
+
+      - name: Node.js 22 einrichten
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+
+      - name: JDK 21 einrichten
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Android SDK einrichten
+        uses: android-actions/setup-android@v3
+
+      - name: Android SDK 36 installieren
+        run: |
+          yes | sdkmanager --licenses > /dev/null || true
+          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+
+      - name: Abhängigkeiten installieren
+        run: npm install --no-audit --no-fund
+
+      - name: Web-App nach www/ kopieren
+        run: npm run build:web
+
+      - name: Android-Plattform erzeugen
+        run: npx cap add android
+
+      - name: Capacitor synchronisieren
+        run: npx cap sync android
+
+      - name: Debug-APK bauen
+        working-directory: android
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --no-daemon
+
+      - name: APK prüfen
+        run: |
+          ls -lh android/app/build/outputs/apk/debug/app-debug.apk
+
+      - name: APK umbenennen
+        run: |
+          mkdir -p dist
+          cp android/app/build/outputs/apk/debug/app-debug.apk dist/wochenplan.apk
+
+      - name: APK als Download bereitstellen
+        uses: actions/upload-artifact@v4
+        with:
+          name: wochenplan-debug-apk
+          path: dist/wochenplan.apk
+          if-no-files-found: error
+          retention-days: 30
+
+      # Legt einen Release an, in dem die APK direkt herunterladbar ist.
+      # Bei manuellen Starts heißt das Tag apk-build-<Nummer>.
+      - name: APK an Release anhängen
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/wochenplan.apk
+          name: Wochenplan APK ${{ github.ref_type == 'tag' && github.ref_name || format('Build {0}', github.run_number) }}
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('apk-build-{0}', github.run_number) }}
+          body: |
+            Automatisch gebaute Debug-APK der Wochenplan-App.
+
+            **Installation:** `wochenplan.apk` herunterladen, auf dem Android-Gerät öffnen
+            und die Installation aus unbekannten Quellen erlauben.
+            Alternativ per USB: `adb install -r wochenplan.apk`
+
+            Build: ${{ github.sha }}
+          draft: false
+          prerelease: true
