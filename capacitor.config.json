@@ -1,0 +1,12 @@
+{
+  "appId": "de.wochenplan.app",
+  "appName": "Wochenplan",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "https"
+  },
+  "android": {
+    "backgroundColor": "#f4f3ee",
+    "allowMixedContent": false
+  }
+}

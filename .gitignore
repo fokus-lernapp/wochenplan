@@ -1,0 +1,16 @@
+# Abhängigkeiten
+node_modules/
+
+# Generierte Capacitor-Dateien
+www/
+android/
+ios/
+
+# Build-Artefakte
+*.apk
+*.aab
+.gradle/
+
+# Lokale Einstellungen
+local.properties
+.DS_Store
