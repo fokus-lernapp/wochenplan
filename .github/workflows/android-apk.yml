@@ -31,13 +31,29 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Android SDK einrichten
-        uses: android-actions/setup-android@v3
+      # Installiert Command-Line-Tools, nimmt die Lizenzen an und setzt
+      # ANDROID_HOME / sdkmanager automatisch. packages installiert alles
+      # Nötige in einem Schritt – kein interaktiver sdkmanager-Aufruf.
+      - name: Android SDK einrichten (inkl. SDK 36)
+        uses: android-actions/setup-android@v4
+        with:
+          packages: "platform-tools platforms;android-36"
+          accept-android-sdk-licenses: true
+          log-accepted-android-sdk-licenses: false
+          cmdline-tools-version: 15859902
 
-      - name: Android SDK 36 installieren
+      - name: SDK-Installation prüfen
+        timeout-minutes: 5
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "platforms;android-36" "build-tools;36.0.0" "platform-tools"
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          echo "ANDROID_SDK_ROOT=$ANDROID_SDK_ROOT"
+          command -v sdkmanager
+          sdkmanager --version
+          sdkmanager --list_installed | head -n 40
+
+      # Kein interaktiver sdkmanager --licenses-Aufruf hier:
+      # setup-android@v4 akzeptiert die Lizenzen bereits.
+      # Ein Prompt an dieser Stelle war die häufigste Ursache für Hänger.
 
       - name: Abhängigkeiten installieren
         run: npm install --no-audit --no-fund
@@ -55,7 +71,10 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Fehlende SDK-Komponenten (z. B. Build-Tools) lädt Gradle
+          # bei akzeptierten Lizenzen automatisch nach.
+          printf '\nandroid.builder.sdkDownload=true\n' >> gradle.properties
+          ./gradlew assembleDebug --no-daemon --stacktrace
 
       - name: APK prüfen
         run: |
